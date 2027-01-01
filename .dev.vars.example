@@ -1,0 +1,4 @@
+GEMINI_API_KEY=
+IP_SALT=
+# Optional. When set, compiling a paper requires a Cloudflare Turnstile token.
+# TURNSTILE_SECRET=

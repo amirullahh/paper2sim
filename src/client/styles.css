@@ -1,0 +1,31 @@
+@import "tailwindcss";
+@import "@fontsource/cal-sans";
+@import "@fontsource-variable/geist";
+@import "@fontsource-variable/geist-mono";
+@import "katex/dist/katex.min.css";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+:root {
+  color-scheme: light;
+  --bg: #fafafa; --elevated: #ffffff; --card: #f2f2f3; --line: rgb(24 24 27 / 0.09);
+  --fg: #18181b; --muted: #6b6b72;
+  --blue: #1d4ed8; --orange: #b93c0a; --green: #047857; --pink: #be185d; --on-blue: #ffffff;
+}
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0b0b0c; --elevated: #111113; --card: #161618; --line: rgb(250 250 250 / 0.09);
+  --fg: #fafafa; --muted: #96969d;
+  --blue: #3291ff; --orange: #f97316; --green: #10b981; --pink: #ec4899; --on-blue: #0b0b0c;
+}
+@theme inline {
+  --color-bg: var(--bg); --color-elevated: var(--elevated); --color-card: var(--card); --color-line: var(--line);
+  --color-fg: var(--fg); --color-muted: var(--muted);
+  --color-blue: var(--blue); --color-orange: var(--orange); --color-green: var(--green); --color-pink: var(--pink);
+  --color-on-blue: var(--on-blue);
+  --font-display: "Cal Sans", "Geist Variable", system-ui, sans-serif;
+  --font-sans: "Geist Variable", system-ui, sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, monospace;
+}
+body { background: var(--bg); color: var(--fg); font-family: var(--font-sans); }
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }

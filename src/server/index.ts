@@ -26,7 +26,7 @@ export type Env = {
 
 const MAX_PDF = 8 * 1024 * 1024;
 const MAX_HEALS = 2;
-const PIPELINE = 'v2'; // Bump when prompts or the runtime contract change, to retire cached results.
+const PIPELINE = 'v3'; // Bump when prompts or the runtime contract change, to retire cached results.
 
 class UserError extends Error {
   constructor(public code: string, message: string, public status: 400 | 403 | 404 | 409 | 413 | 422 | 429 | 502 = 400) { super(message); }
@@ -256,7 +256,7 @@ app.post('/api/challenges', async (c) => {
     ...fast(c.env), stage: 'perturb', thinking: 'low', schema: perturbationSchema,
     system: prompts.PERTURB_SYSTEM, prompt: prompts.perturbPrompt(spec, params, text, run),
   });
-  const perturbation = toPerturbation(data, spec, duration);
+  const perturbation = toPerturbation(data, spec, params, duration);
   if (!perturbation) throw new UserError('unsupported', data.reason || 'This model cannot test that hypothesis.', 422);
   const id = crypto.randomUUID();
   await c.env.DB.prepare(`INSERT INTO challenges (id, slug, prompt, perturbation_json, created_at) VALUES (?,?,?,?,?)`)
@@ -288,8 +288,12 @@ app.post('/api/challenges/:id/verdict', async (c) => {
   } else {
     const metrics = spec.metrics.map((m) => ({ label: m.label, unit: m.unit, baseline: baseline[m.key], counterfactual: counterfactual[m.key], delta: counterfactual[m.key] - baseline[m.key] }));
     const reply = await askGemini({
-      ...fast(c.env), stage: 'verdict', thinking: 'low', schema: verdictSchema, system: prompts.VERDICT_SYSTEM,
-      prompt: JSON.stringify({ claim: claim.statement, quote: claim.quote, hypothesis: row.prompt, change: perturbation, metrics }),
+      ...fast(c.env), stage: 'verdict', thinking: 'medium', schema: verdictSchema, system: prompts.VERDICT_SYSTEM,
+      prompt: JSON.stringify({
+        claim: claim.statement, quote: claim.quote, hypothesis: row.prompt, model: spec.summary, equations: spec.equations.map((e) => e.latex),
+        parameters: spec.parameters.map((p) => ({ key: p.key, label: p.label, unit: p.unit, baseline: perturbation.from[p.key], changed: perturbation.overrides[p.key] ?? perturbation.from[p.key] })),
+        change_starts_at: perturbation.startTime, metrics,
+      }),
     });
     verdict = reply.data;
     trace = reply.trace;

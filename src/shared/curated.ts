@@ -23,6 +23,7 @@ const sir: ScientificModelSpec = {
     { key: 'final_size', label: 'Total ever infected', unit: '%' },
   ],
   claims: [
+    { id: 'infectivity', statement: 'Faster infection or slower recovery leads to a larger epidemic. Slower infection or faster recovery leads to a smaller one.', quote: '', page: null, metric_key: 'final_size' },
     { id: 'threshold', statement: 'An epidemic grows only when the transmission rate times the susceptible share exceeds the recovery rate.', quote: '', page: null, metric_key: 'peak_infected' },
     { id: 'burnout', statement: 'An epidemic ends before every susceptible person has been infected.', quote: '', page: null, metric_key: 'final_size' },
   ],
@@ -53,7 +54,7 @@ const lotka: ScientificModelSpec = {
     { key: 'predator_mean', label: 'Average predators', unit: '' },
   ],
   claims: [
-    { id: 'averages', statement: 'The long-run average number of predators is set by prey growth and predation (α/β), not by the predator death rate.', quote: '', page: null, metric_key: 'predator_mean' },
+    { id: 'averages', statement: 'The average number of predators approaches α/β: it rises with prey growth, falls with the predation rate, and barely depends on the predator death rate.', quote: '', page: null, metric_key: 'predator_mean' },
     { id: 'cycles', statement: 'Predator and prey numbers keep cycling instead of settling down.', quote: '', page: null, metric_key: 'prey_peak' },
   ],
   assumptions: ['Prey always have enough food', 'Predators eat only this prey', 'Starts with 10 prey and 5 predators (arbitrary units)'],

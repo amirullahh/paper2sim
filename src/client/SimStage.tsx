@@ -59,6 +59,7 @@ export function SimStage(props: Props) {
   useEffect(() => { if (ready) post({ type: 'theme', theme }); }, [ready, theme]);
   useImperativeHandle(props.ref, () => ({ control: (action) => post({ type: 'control', ...action }) }), []);
 
+  // The frame page is light. A different color-scheme would make browsers paint it opaque white.
   // A new key forces a new frame, so old generated code can never share a worker with new code.
-  return <iframe key={html} ref={frame} title={`Simulation: ${spec.title}`} sandbox="allow-scripts" srcDoc={html} className="block h-full w-full border-0" />;
+  return <iframe key={html} ref={frame} title={`Simulation: ${spec.title}`} sandbox="allow-scripts" srcDoc={html} className="block h-full w-full border-0" style={{ colorScheme: 'light' }} />;
 }

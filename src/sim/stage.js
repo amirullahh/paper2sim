@@ -1,5 +1,6 @@
 // Worker entry: owns the canvas, the clock and every call into generated code.
 (function () {
+  const FONT = '12px ui-sans-serif, system-ui, sans-serif';
   const engine = P2SEngine;
   const rt = globalThis.Paper2SimRuntime;
   let canvas, ctx, size, theme, spec, params, change = null;
@@ -26,6 +27,17 @@
       hi = Math.max(hi, f.values[s.key]);
     }
     const span = hi - lo || 1;
+    // Axes: the value range on the left and the run length below.
+    const label = (v) => (Math.abs(v) >= 1e5 || (v !== 0 && Math.abs(v) < 0.01) ? v.toExponential(1) : String(Number(v.toPrecision(3))));
+    ctx.font = FONT;
+    ctx.fillStyle = theme.muted;
+    ctx.textAlign = 'left';
+    ctx.fillText(label(hi), 8, y + 4);
+    ctx.fillText(label(lo), 8, y + h);
+    ctx.fillText('0', x, y + h + 16);
+    ctx.textAlign = 'right';
+    ctx.fillText(label(rt.duration) + ' ' + (rt.timeUnit || ''), x + w, y + h + 16);
+    ctx.textAlign = 'left';
     const px = (t) => x + (t / rt.duration) * w;
     const py = (v) => y + h - ((v - lo) / span) * h;
     const line = (r, dashed) => rt.series.forEach((s) => {
@@ -69,8 +81,13 @@
       ctx.translate(n * sceneW, 0);
       rt.render(ctx, sceneW, sceneH, r.frames[i].state, theme);
       ctx.restore();
+      if (!alt) return;
+      ctx.font = FONT;
+      ctx.fillStyle = theme.fg;
+      ctx.fillText(n ? 'With your change' : 'Baseline (dashed)', n * sceneW + 12, 20);
+      if (n) { ctx.fillStyle = theme.border; ctx.fillRect(sceneW, 0, 1, sceneH); }
     });
-    plot(12, sceneH + 16, w - 24, h - sceneH - 28);
+    plot(52, sceneH + 18, w - 68, h - sceneH - 44);
   }
 
   function tick(now) {

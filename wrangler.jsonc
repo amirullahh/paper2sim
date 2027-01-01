@@ -4,16 +4,18 @@
   "main": "src/server/index.ts",
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
+  "routes": [{ "pattern": "paper2sim.deployhub.tech", "custom_domain": true }],
+  "workers_dev": false,
   "assets": {
     "directory": "dist/client",
     "not_found_handling": "single-page-application",
     "run_worker_first": ["/api/*"]
   },
-  "d1_databases": [{ "binding": "DB", "database_name": "paper2sim-db", "database_id": "REPLACE_WITH_ID_FROM_WRANGLER_D1_CREATE", "migrations_dir": "migrations" }],
+  "d1_databases": [{ "binding": "DB", "database_name": "paper2sim-db", "database_id": "8d799864-e151-4709-b600-4d7f65e36cc8", "migrations_dir": "migrations" }],
   "vars": {
     "UPLOADS": "off",
     "MODEL_DEEP": "gemini-helium,gemini-3.5-flash,gemini-3.5-flash-lite",
-    "MODEL_FAST": "gemini-3.5-flash-lite,gemini-3.1-flash-lite",
+    "MODEL_FAST": "gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-3.5-flash",
     "COMPILES_PER_DAY": "15",
     "COMPILES_PER_VISITOR": "3",
     "CHALLENGES_PER_DAY": "300",

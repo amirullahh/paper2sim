@@ -18,7 +18,9 @@ export const specimens = [
 
 /** Starting points for compiled papers. They stay inside the slider ranges, so the model can always express them. */
 export const defaultPresets = (spec: ScientificModelSpec) =>
-  spec.parameters.slice(0, 3).map((p) => {
-    const target = p.default < (p.min + p.max) / 2 ? p.max : p.min;
-    return `Change ${p.label} from ${formatValue(p.default, p.unit)} to ${formatValue(target, p.unit)}`;
-  });
+  spec.parameters.slice(0, 3).flatMap((p, i) => {
+    const far = p.default < (p.min + p.max) / 2 ? [p.max, p.min] : [p.min, p.max];
+    // Claims are mostly about the first parameter, so offer both directions for it.
+    return far.slice(0, i ? 1 : 2).filter((target) => target !== p.default)
+      .map((target) => `Change ${p.label} from ${formatValue(p.default, p.unit)} to ${formatValue(target, p.unit)}`);
+  }).slice(0, 3);

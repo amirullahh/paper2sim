@@ -25,7 +25,7 @@ export type Env = {
 
 const MAX_PDF = 8 * 1024 * 1024;
 const MAX_HEALS = 2;
-const PIPELINE = 'v5'; // Bump when prompts or the runtime contract change, to retire cached results.
+const PIPELINE = 'v10'; // Bump when prompts or the runtime contract change, to retire cached results.
 
 class UserError extends Error {
   constructor(public code: string, message: string, public status: 400 | 403 | 404 | 409 | 413 | 422 | 429 | 502 = 400) { super(message); }

@@ -1,6 +1,6 @@
 // Runs in the sandboxed frame page. Relays messages and kills the worker when generated code hangs.
 (function () {
-  const WATCHDOG_MS = 4000;
+  const WATCHDOG_MS = 8000;
   const CHECKS_MS = 20000; // The checks run the model many times in a row, which is slow on phones.
   const source = JSON.parse(document.getElementById('source').textContent);
   const post = (data) => parent.postMessage(data, '*');
@@ -18,7 +18,7 @@
   };
   const timer = setInterval(() => {
     if (!started || document.hidden) { alive = Date.now(); return; }
-    if (Date.now() - alive > (ready ? WATCHDOG_MS : CHECKS_MS)) return stop('Simulation stopped responding');
+    if (Date.now() - alive > (ready ? WATCHDOG_MS : CHECKS_MS)) return stop('The simulation stopped responding. Its code is too slow at some slider value or never ends');
     worker.postMessage({ type: 'ping' });
   }, 500);
 

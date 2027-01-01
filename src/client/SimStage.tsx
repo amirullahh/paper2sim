@@ -11,6 +11,8 @@ type Props = {
   ref?: Ref<StageHandle>;
   bundle: string;
   spec: ScientificModelSpec;
+  /** The stored report of a saved simulation. Without it the sandbox runs every check first. */
+  checks?: Check[];
   params: Record<string, number>;
   /** Keep the same object between renders. A new object restarts the comparison. */
   change: Change | null;
@@ -38,7 +40,7 @@ export function SimStage(props: Props) {
       if (!frame.current || source !== frame.current.contentWindow || !data) return;
       const p = latest.current;
       switch (data.type) {
-        case 'boot': return post({ type: 'start', spec: p.spec, params: p.params, theme: p.theme, paused: p.paused });
+        case 'boot': return post({ type: 'start', spec: p.spec, checks: p.checks, params: p.params, theme: p.theme, paused: p.paused });
         case 'verified': return p.onChecks(data.report);
         case 'ready': setReadyHtml(html); return p.onReady(data);
         case 'result': return p.onResult(data);

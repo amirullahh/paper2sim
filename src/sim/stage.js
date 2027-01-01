@@ -21,7 +21,7 @@
     canvas.height = Math.round(size.h * size.dpr);
   }
 
-  const axisLabel = (v) => (Math.abs(v) >= 1e5 || (v !== 0 && Math.abs(v) < 0.01) ? v.toExponential(1) : String(Number(v.toPrecision(3))));
+  const axisLabel = (v) => (Math.abs(v) < 1e-12 ? '0' : Math.abs(v) >= 1e5 || Math.abs(v) < 0.01 ? v.toExponential(1) : String(Number(v.toPrecision(3))));
 
   function rangeOf(list) {
     let lo = Infinity, hi = -Infinity;
@@ -126,7 +126,8 @@
         ({ canvas, size, theme, spec, params } = data);
         ctx = canvas.getContext('2d');
         resize();
-        const report = engine.verify(rt, spec);
+        // Saved simulations passed the checks when they were compiled.
+        const report = data.checks ? { ok: true, checks: data.checks } : engine.verify(rt, spec);
         send('verified', { report });
         if (!report.ok) return;
         run();
@@ -136,8 +137,8 @@
         last = performance.now();
         requestAnimationFrame(tick);
       }
-      if (data.type === 'params') { params = data.params; run(); }
-      if (data.type === 'compare') { change = data.change; frame = 0; run(); }
+      if (data.type === 'params' && JSON.stringify(data.params) !== JSON.stringify(params)) { params = data.params; run(); }
+      if (data.type === 'compare' && (data.change || change)) { change = data.change; frame = 0; run(); }
       if (data.type === 'theme') theme = data.theme;
       if (data.type === 'resize') { size = data.size; resize(); }
       if (data.type === 'control') {

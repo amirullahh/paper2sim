@@ -13,7 +13,7 @@ import { defaultPresets, specimens } from './specimens';
 import { Traces } from './Traces';
 import { useChallenge } from './useChallenge';
 
-type Model = { slug: string; spec: ScientificModelSpec; bundle: string; presets: string[]; sourceUrl: string | null; traces: Trace[] | null };
+type Model = { slug: string; spec: ScientificModelSpec; bundle: string; presets: string[]; sourceUrl: string | null; traces: Trace[] | null; checks?: Check[] };
 
 function findCurated(slug: string): Model | null {
   const found = specimens.find((item) => item.slug === slug);
@@ -26,7 +26,7 @@ export function WorkbenchPage({ slug, theme }: { slug: string; theme: Theme }) {
   useEffect(() => {
     if (model) return;
     getSimulation(slug).then(
-      ({ simulation: s }) => setModel({ slug, spec: s.spec, bundle: s.code, presets: defaultPresets(s.spec), sourceUrl: s.sourceUrl, traces: s.traces }),
+      ({ simulation: s }) => setModel({ slug, spec: s.spec, bundle: s.code, presets: defaultPresets(s.spec), sourceUrl: s.sourceUrl, traces: s.traces, checks: s.checks }),
       (reason) => setError(reason.message),
     );
   }, [slug, model]);
@@ -160,7 +160,7 @@ function Workbench({ model, theme }: { model: Model; theme: Theme }) {
               </div>
             ) : (
               <SimStage
-                ref={stage} bundle={model.bundle} spec={spec} params={params} change={shownChange} theme={theme} paused={startPaused}
+                ref={stage} bundle={model.bundle} spec={spec} checks={model.checks} params={params} change={shownChange} theme={theme} paused={startPaused}
                 onReady={setInfo}
                 onChecks={(report) => {
                   setChecks(report.checks);
@@ -174,7 +174,7 @@ function Workbench({ model, theme }: { model: Model; theme: Theme }) {
                 onError={({ message }) => { setCrash(message); challenge.abort('The simulation stopped. Reload the page and try again.'); }}
               />
             )}
-            {!info && !crash && <p role="status" className="pointer-events-none absolute inset-0 grid place-items-center text-sm text-muted">Running the checks…</p>}
+            {!info && !crash && <p role="status" className="pointer-events-none absolute inset-0 grid place-items-center text-sm text-muted">{model.checks ? 'Running the simulation…' : 'Running the checks…'}</p>}
           </div>
           <Dock
             playing={playing} speed={speed} compare={compare} canCompare={change !== null} timeRef={time} timeUnit={info?.timeUnit ?? ''}

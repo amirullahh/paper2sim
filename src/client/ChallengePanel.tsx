@@ -1,6 +1,6 @@
 import { useState, type FormEvent, type Ref } from 'react';
 import type { ScientificModelSpec } from '../shared/schemas';
-import { formatChange, formatValue } from './format';
+import { formatChange, formatValue, plainQuote } from './format';
 import { Traces } from './Traces';
 import type { ChallengeState } from './useChallenge';
 
@@ -41,7 +41,7 @@ export function ChallengePanel({ spec, presets, timeUnit, state, ready, inputRef
     <section className="p-4">
       <h2 className="panel-title">Challenge the paper</h2>
       <p className="mt-2 text-sm">{claim.statement}</p>
-      {claim.quote && <blockquote className="mt-1 border-l-2 border-line pl-3 text-xs text-muted">“{claim.quote}”{claim.page !== null && ` (PDF page ${claim.page})`}</blockquote>}
+      {claim.quote && <blockquote className="mt-1 border-l-2 border-line pl-3 text-xs text-muted">“{plainQuote(claim.quote)}”{claim.page !== null && ` (PDF page ${claim.page})`}</blockquote>}
 
       <form onSubmit={submit} className="mt-3">
         <label htmlFor="hypothesis" className="text-sm text-muted">What would you change?</label>

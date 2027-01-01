@@ -22,7 +22,7 @@ hypothesis ──► Gemini: parameter changes ──► browser runs both versi
 
 - **Client:** React, Vite, TypeScript, Tailwind CSS, KaTeX
 - **Server:** one Cloudflare Worker (Hono) with a D1 database
-- **Gemini:** Interactions API with structured output. `gemini-helium` reads papers and writes code, `gemini-3.5-flash-lite` translates hypotheses and judges claims. If a model is busy, the next one in the list takes over, and the trace in the app names the model that answered.
+- **Gemini:** Interactions API with structured output. `gemini-helium` reads papers and writes code, `gemini-3.5-flash-lite` translates hypotheses and judges claims. If a model is busy or out of quota, the next one in the list takes over, and the trace in the app names the model that answered.
 
 Gemini opens arXiv links itself, so the Worker stays within the free plan. Papers are not stored.
 
@@ -33,11 +33,13 @@ A compiled simulation is published only after it passes these checks in the brow
 | Check | Passes when |
 |---|---|
 | Contract | Every required function exists |
-| Finite | No NaN or infinity, and every metric is present |
+| Finite | No NaN or infinity, every metric is present, and one run takes at most a second |
 | Deterministic | Two runs with the same inputs match |
 | Range | Every slider extreme runs, and at least one changes a result |
 | Science | Conservation laws or known results hold, such as S + I + R = 1 |
 | Reference | A number reported in the paper is reproduced. This one never blocks; a mismatch is shown |
+
+A saved simulation opens with the report from its compile, so visitors do not wait for the checks again.
 
 **Known limits.** For compiled papers, Gemini also writes the science check. It catches numerical errors, not a misread paper, so compare the equations and quotes with the source. Verdicts apply to the simplified model, not to the real world.
 
@@ -65,6 +67,8 @@ npm run dev                      # app on port 5173, in a second terminal
 2. `npm run db:remote`
 3. `npx wrangler secret put GEMINI_API_KEY` and `npx wrangler secret put IP_SALT`
 4. `npm run deploy`
+
+On the Gemini free tier, `gemini-helium` answers only about 20 requests a day. After that the smaller models do the work, with simpler results.
 
 Daily limits per visitor and in total are set in `wrangler.jsonc`. PDF upload is off by default, because encoding a PDF exceeds the CPU time of the Workers Free plan. Set `UPLOADS` to `on` with a paid plan.
 

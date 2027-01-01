@@ -2,6 +2,7 @@
 (function (g) {
   const MAX_STEPS = 20000;
   const MAX_FRAMES = 300;
+  const MAX_RUN_MS = 1000; // Ten times the target, so that a slow phone does not reject a good model.
   const FUNCTIONS = ['init', 'step', 'observe', 'metrics', 'checks', 'render'];
 
   function createRng(seed) {
@@ -66,7 +67,11 @@
       need(Array.isArray(rt.series) && rt.series.length > 0, 'series is missing');
     });
     add('finite', 'Finite results at paper defaults', true, () => {
-      base = simulate(rt, defaults, null);
+      const started = Date.now();
+      const run = simulate(rt, defaults, null);
+      const took = Date.now() - started;
+      need(took <= MAX_RUN_MS, 'One run took ' + took + ' ms, the target is 100 ms. Measure expensive quantities such as clusters in metrics() or only every few steps, and avoid all-pairs loops');
+      base = run;
       for (const s of rt.series) need(s.key in base.samples[0].values, 'observe() has no "' + s.key + '"');
       for (const m of spec.metrics) need(m.key in base.metrics, 'metrics() has no "' + m.key + '"');
     });

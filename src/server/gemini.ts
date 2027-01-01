@@ -72,7 +72,7 @@ export async function askGemini<T extends z.ZodType>(o: Options<T>): Promise<{ d
       if (status === 402) throw new GeminiError('quota', message); // An empty balance stops every model.
       // No status means a timeout or a dropped connection.
       if (status !== undefined && status !== 429 && status < 500) throw new GeminiError('failed', message);
-      problem = new GeminiError(/quota_exceeded/.test(message) ? 'quota' : 'busy', message);
+      problem = new GeminiError(/quota_exceeded|per day/.test(message) ? 'quota' : 'busy', message);
     }
     console.warn(JSON.stringify({ stage: o.stage, model, attempt, code: problem.code, message: problem.message.slice(0, 500) }));
     const next = queue[attempt + 1];

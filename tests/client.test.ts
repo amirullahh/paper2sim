@@ -1,6 +1,8 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { compilePaper } from '../src/client/api';
 import { renderEquation } from '../src/client/Equation';
+import { defaultPresets } from '../src/client/specimens';
+import { formatNumber, plainQuote } from '../src/client/format';
 import { paramsFromSearch, toShareUrl } from '../src/client/shareLink';
 import { curatedSpecs } from '../src/shared/curated';
 
@@ -17,6 +19,18 @@ test.each([
   ['', defaults], ['?p=', defaults], ['?p=beta:', defaults], ['?p=beta:abc,evil:1,__proto__:1', defaults],
   ['?p=beta:99', { ...defaults, beta: 0.8 }], ['?p=beta:-5', { ...defaults, beta: 0.05 }],
 ])('link parameters %s are safe', (search, expected) => expect(paramsFromSearch(search, spec)).toEqual(expected));
+
+test('presets offer both directions of the first parameter and never the current value', () => {
+  const [beta, gamma, i0] = spec.parameters;
+  const numbers = (parameters: typeof spec.parameters) => defaultPresets({ ...spec, parameters }).map((text) => text.match(/ to ([\d.]+)/)![1]);
+  expect(numbers([{ ...beta, unit: '' }, gamma, i0]).slice(0, 2).map(Number).sort()).toEqual([beta.min, beta.max].sort());
+  expect(defaultPresets({ ...spec, parameters: [{ ...beta, default: beta.max }] })).toHaveLength(1);
+});
+
+test('numbers and quotes read as plain text', () => {
+  expect([6.7e-16, -1e-17, 2e-5, 0.25].map(formatNumber)).toEqual(['0', '0', '2.0e-5', '0.25']);
+  expect(plainQuote('For about $\\varepsilon \\ge 0.19$ consensus is \\emph{reached} at R_0')).toBe('For about ε ≥ 0.19 consensus is reached at R_0');
+});
 
 test('equations expose parameters for highlighting and block links', () => {
   expect(renderEquation(spec.equations[0].latex)).toContain('data-var="beta"');

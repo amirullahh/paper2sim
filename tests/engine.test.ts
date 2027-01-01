@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import engine from '../src/sim/engine.js?raw';
 import lotka from '../src/sim/lotka.js?raw';
 import pendulum from '../src/sim/pendulum.js?raw';
@@ -69,6 +69,15 @@ test.each([
   expect(report.checks.find((c: any) => c.id === id).pass).toBe(false);
 });
 
+test('verify rejects a model that is too slow to explore', () => {
+  const g = load(sir);
+  let now = 0;
+  const clock = vi.spyOn(Date, 'now').mockImplementation(() => (now += 2000));
+  const report = g.P2SEngine.verify(g.Paper2SimRuntime, spec);
+  clock.mockRestore();
+  expect(report.ok).toBe(false);
+  expect(report.checks.at(-1).detail).toMatch(/One run took 2000 ms/);
+});
 test('a missed paper value is reported but does not block', () => {
   const g = load(sir);
   const reference = { metric_key: 'peak_infected', expected: 90, tolerance_pct: 5, quote: '', page: null };

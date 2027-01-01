@@ -8,10 +8,12 @@ Rules:
 - Use only equations that appear in the paper, and include every equation that defines the model, up to 8: state updates, coupling, noise and the measured quantity. page is the PDF page number, or null if unsure.
 - Give 1 to 6 parameters. Use origin "paper" only when the default value is stated in the paper, otherwise "assumed".
 - Every slider range must keep the model numerically stable and physically meaningful.
+- Every slider value must also run fast in a browser. A number of agents, particles or nodes has a max of 300, a grid side a max of 64, and a box size or interaction radius must not pack all agents into one neighborhood. When the paper uses larger numbers, scale down at the same density and say so in assumptions.
 - Give exactly 3 metrics. Each must be one number measured from a whole simulated run, never a formula of the parameters alone.
+- Default values must come from a setup in which one short run shows the first claim: moving a slider has to change the metrics clearly. When the paper reports several setups, for example in a figure caption, take a small and dense one, because large sparse systems need too long to settle.
 - assumptions must list everything else a programmer needs to rebuild the model, with values from the paper: fixed constants, system size, number of space dimensions, initial and boundary conditions, time step and run length. Example: "Fixed constants: a = 0.1, b = 0.015".
 - When a paper compares several models, choose the simplest one and describe only that one.
-- Put the claim that is easiest to see in a simulation first. Each claim must be testable by changing parameters. quote is copied word for word from the paper, at most 200 characters.
+- Put the claim that is easiest to see in a simulation first. Each claim must be testable by changing parameters. quote is copied word for word from the paper, at most 200 characters, with symbols as plain characters (ε, not \\varepsilon).
 - reference is one numeric result that the paper reports for exactly the default values you list and for one of your metrics. Check the conditions in the figure caption or sentence. Use null when any condition differs or you are unsure. Never invent one.
 - Keys are snake_case. symbol and latex are KaTeX without $ delimiters.
 - Inside every equation, wrap each parameter symbol as \\htmlData{var=KEY}{SYMBOL}, for example \\htmlData{var=beta}{\\beta}, where KEY is the parameter key.
@@ -32,10 +34,13 @@ It must assign globalThis.Paper2SimRuntime = {
   render(ctx, w, h, state, theme)  // spatial picture of the state, theme = { fg, muted, border, chart: [4 colors] }
 }
 Use rng() for randomness, never Math.random or Date. Never use loops without a fixed bound.
-One whole run must finish within 100 ms on a laptop, so keep it under about 5 million inner operations in total. Use at most 300 agents and a cell grid to find neighbors, or a field of at most 64 by 64 cells. Keep state small: it is cloned up to 300 times.
+One whole run must finish within 100 ms on a laptop. The checks run every slider at its min and its max, so this holds there too: keep a run under about 5 million inner operations in total. init, step and observe all count, and observe runs after every step, so never search for clusters there. Use at most 300 agents and a cell grid to find neighbors, or a field of at most 64 by 64 cells. Keep state small: it is cloned up to 300 times.
 render draws only the scene: the host clears the canvas and draws the line plot.
 - Fill most of the w by h area, keep proportions (square cells, round circles), and leave the background transparent.
 - Use only theme colors, with ctx.globalAlpha for intensity. Reset globalAlpha to 1 at the end. Draw no titles and no numbers.
+- A square scene has side Math.min(w, h) and is centered: translate by ((w - side) / 2, (h - side) / 2).
+- Draw agents small enough to tell apart: radius about 0.2 times the mean spacing. Show a heading as one stroked line, 1 to 2 pixels wide and 3 radii long, in the color of the agent. Color means something: pick it by state or by heading quadrant, never by index.
+- For a model without space, such as population compartments, draw a centered grid of 400 dots that fills the height, and color each dot by compartment in proportion to the current state. Draw oscillators as a phase portrait with a trail kept in state.
 - For a one-dimensional field, draw a profile or a space-time picture from a short history kept in state.
 duration must be long enough to show the behavior in the first claim, and not much longer: when the system settles, end soon after.
 series must show the quantities in the claims changing over time.

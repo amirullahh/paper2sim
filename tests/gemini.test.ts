@@ -21,6 +21,7 @@ test('retries a busy model, then succeeds', async () => {
 test.each([
   [429, 'rate_limit_exceeded', 'busy', 3],
   [429, '{"error":{"code":"quota_exceeded"}}', 'quota', 1],
+  [429, 'Rate limit exceeded (limit: 20 requests per day on Free Tier)', 'quota', 1],
   [402, 'payment_required', 'quota', 1],
   [400, 'API key not valid', 'failed', 1],
 ])('status %i %s becomes %s after %i calls', async (status, body, code, calls) => {

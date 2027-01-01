@@ -110,6 +110,7 @@ export function CompilerPage({ theme }: { theme: Theme }) {
       )}
 
       <h2 className="mt-14 font-display text-2xl">Ready to play</h2>
+      <p className="mt-1 text-sm text-muted">Prepared in advance. Your challenges still go to Gemini live.</p>
       <ul className="mt-4 grid gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-4">
         {specimens.map((s) => (
           <li key={s.slug}>

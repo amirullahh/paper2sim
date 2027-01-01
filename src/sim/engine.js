@@ -30,8 +30,8 @@
     const changed = change ? { ...params, ...change.overrides } : params;
     const samples = [];
     const frames = [];
-    let state = rt.init({ ...params }, rng);
-    let active = params;
+    let active = change && change.time <= 0 ? changed : params;
+    let state = rt.init({ ...active }, rng);
     for (let i = 0; i <= steps; i++) {
       const t = i * rt.dt;
       active = change && t >= change.time ? changed : params;

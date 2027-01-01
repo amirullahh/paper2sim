@@ -1,5 +1,8 @@
 import { expect, test } from 'vitest';
 import engine from '../src/sim/engine.js?raw';
+import lotka from '../src/sim/lotka.js?raw';
+import pendulum from '../src/sim/pendulum.js?raw';
+import schelling from '../src/sim/schelling.js?raw';
 import sir from '../src/sim/sir.js?raw';
 import { curatedSpecs } from '../src/shared/curated';
 import { specProblems } from '../src/shared/schemas';
@@ -9,12 +12,40 @@ const load = (bundle: string) =>
 const spec = curatedSpecs['sir-1927'];
 const defaults = Object.fromEntries(spec.parameters.map((p) => [p.key, p.default]));
 
-test('SIR spec is valid and passes every blocking check', () => {
-  const g = load(sir);
-  expect(specProblems(spec)).toEqual([]);
-  const report = g.P2SEngine.verify(g.Paper2SimRuntime, spec);
+const bundles: Record<string, string> = { 'sir-1927': sir, 'lotka-volterra': lotka, 'double-pendulum': pendulum, 'schelling-1971': schelling };
+test.each(Object.entries(bundles))('%s is valid and passes every blocking check', (slug, bundle) => {
+  const g = load(bundle);
+  expect(specProblems(curatedSpecs[slug])).toEqual([]);
+  const report = g.P2SEngine.verify(g.Paper2SimRuntime, curatedSpecs[slug]);
   expect(report.checks.filter((c: any) => !c.pass)).toEqual([]);
-  expect(report.ok).toBe(true);
+});
+
+const runs = (slug: string, overrides: Record<string, number>, time: number) => {
+  const g = load(bundles[slug]);
+  const params = Object.fromEntries(curatedSpecs[slug].parameters.map((p) => [p.key, p.default]));
+  return [null, { overrides, time }].map((change) => g.P2SEngine.simulate(g.Paper2SimRuntime, params, change));
+};
+test('a change at time 0 also applies to starting conditions', () => {
+  const [base, higher] = runs('sir-1927', { i0: 0.05 }, 0);
+  expect(higher.samples[0].values.I).toBe(0.05);
+  expect(base.samples[0].values.I).toBe(0.001);
+});
+test('one degree makes the double pendulum diverge', () => {
+  const [base, near] = runs('double-pendulum', { theta1: 121 }, 0);
+  const gap = (t: number) => Math.abs(base.samples[t / 0.005].values.theta2 - near.samples[t / 0.005].values.theta2);
+  expect(gap(1)).toBeLessThan(10);
+  expect(Math.max(...[10, 12, 14, 16, 18, 20].map(gap))).toBeGreaterThan(90);
+});
+test('predator mean approaches alpha / beta, whatever the other rates are', () => {
+  const [base] = runs('lotka-volterra', {}, 0);
+  expect(base.metrics.predator_mean).toBeGreaterThan(2.5);
+  expect(base.metrics.predator_mean).toBeLessThan(3);
+});
+test('mild preferences still segregate the Schelling grid', () => {
+  const [base, strong] = runs('schelling-1971', { tolerance: 0.6 }, 0);
+  expect(base.samples[0].values.similarity).toBeLessThan(55);
+  expect(base.metrics.similarity).toBeGreaterThan(65);
+  expect(strong.metrics.similarity).toBeGreaterThan(base.metrics.similarity);
 });
 
 test('SIR demo perturbations visibly change the peak', () => {

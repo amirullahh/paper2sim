@@ -5,7 +5,7 @@ const create = vi.hoisted(() => vi.fn());
 vi.mock('@google/genai', () => ({ GoogleGenAI: class { interactions = { create }; } }));
 const { askGemini } = await import('../src/server/gemini');
 
-const call = () => askGemini({ apiKey: 'k', model: 'm', stage: 's', thinking: 'low', system: '', prompt: 'p', schema: z.object({ a: z.number() }) });
+const call = (models = ['m'], check?: (data: { a: number }) => string[]) => askGemini({ apiKey: 'k', models, timeoutMs: 9, check, stage: 's', thinking: 'low', system: '', prompt: 'p', schema: z.object({ a: z.number() }) });
 const apiError = (status: number, body: string) => Object.assign(new Error('API error occurred'), { status, body });
 beforeEach(() => { create.mockReset(); vi.spyOn(globalThis, 'setTimeout').mockImplementation(((run: () => void) => { run(); return 0; }) as never); });
 
@@ -28,6 +28,16 @@ test.each([
   await expect(call()).rejects.toMatchObject({ code });
   expect(create).toHaveBeenCalledTimes(calls);
 });
+test.each([[503, 'service_unavailable'], [429, 'quota_exceeded'], [undefined, 'timed out']])('moves to the next model on %s %s, and the trace names it', async (status, body) => {
+  create.mockRejectedValueOnce(apiError(status as number, body)).mockResolvedValue({ output_text: '{"a":1}' });
+  expect((await call(['deep', 'backup'])).trace.model).toBe('backup');
+  expect(create.mock.calls.map(([request]) => request.model)).toEqual(['deep', 'backup']);
+});
+test('tells Gemini what was wrong before asking again', async () => {
+  create.mockResolvedValueOnce({ output_text: '{"a":1}' }).mockResolvedValue({ output_text: '{"a":2}' });
+  expect((await call(['m'], ({ a }) => (a === 1 ? ['a must not be 1'] : []))).data).toEqual({ a: 2 });
+  expect(JSON.stringify(create.mock.calls[1][0].input)).toContain('a must not be 1');
+});
 test.each(['not json', '{"a":"x"}'])('rejects unusable output %s', async (output_text) => {
   create.mockResolvedValue({ output_text });
   await expect(call()).rejects.toMatchObject({ code: 'bad_output' });
@@ -35,6 +45,6 @@ test.each(['not json', '{"a":"x"}'])('rejects unusable output %s', async (output
 test('sends no pattern keyword but still enforces it', async () => {
   create.mockResolvedValue({ output_text: '{"k":"NOT OK"}' });
   const schema = z.object({ k: z.string().regex(/^[a-z]+$/) });
-  await expect(askGemini({ apiKey: 'k', model: 'm', stage: 's', thinking: 'low', system: '', prompt: 'p', schema })).rejects.toMatchObject({ code: 'bad_output' });
+  await expect(askGemini({ apiKey: 'k', models: ['m'], timeoutMs: 9, stage: 's', thinking: 'low', system: '', prompt: 'p', schema })).rejects.toMatchObject({ code: 'bad_output' });
   expect(JSON.stringify(create.mock.calls[0][0].response_format)).not.toContain('pattern');
 });

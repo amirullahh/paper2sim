@@ -13,7 +13,7 @@ const spec = curatedSpecs['sir-1927'];
 const trace = { stage: 'x', model: 'm', latencyMs: 1, inputTokens: 1, outputTokens: 1 };
 const replies: Record<string, unknown> = {
   extract: spec, synthesize: { code: 'code-1' }, heal: { code: 'code-2' },
-  perturb: { supported: true, reason: '', label: 'Masks', overrides: [{ key: 'beta', value: 99 }, { key: 'evil', value: 1 }], time_fraction: 0.15, claim_id: 'threshold' },
+  perturb: { supported: true, reason: '', label: 'Masks', overrides: [{ key: 'beta', value: 99 }, { key: 'evil', value: 1 }], start_time: 18, claim_id: 'threshold' },
   verdict: { status: 'weakened', explanation: 'ok' },
 };
 let env: any;
@@ -75,8 +75,17 @@ test('compile enforces the daily limit and rejects bad input before spending quo
   expect((await compile('%PDF-3')).status).toBe(429);
 });
 
+const sirRun = { slug: 'sir-1927', duration: 120, timeUnit: 'days' };
+test('Gemini is told the run length, and the start time stays inside the run', async () => {
+  const made = await (await post('/api/challenges', { ...sirRun, prompt: 'Masks from day 18' })).json() as any;
+  expect(made.perturbation.startTime).toBe(18);
+  expect(ask.mock.calls[0][0].prompt).toContain('120 days');
+  const short = await (await post('/api/challenges', { ...sirRun, duration: 10, prompt: 'Masks from day 18' })).json() as any;
+  expect(short.perturbation.startTime).toBe(9);
+  expect((await post('/api/challenges', { ...sirRun, duration: -1, prompt: 'Masks' })).status).toBe(400);
+});
 test('challenge clamps values, drops unknown keys, and gives one verdict', async () => {
-  const made = await (await post('/api/challenges', { slug: 'sir-1927', prompt: 'What if people wear masks?' })).json() as any;
+  const made = await (await post('/api/challenges', { ...sirRun, prompt: 'What if people wear masks?' })).json() as any;
   expect(made.perturbation.overrides).toEqual({ beta: 0.8 });
   const metrics = { baseline: { peak_infected: 32, peak_day: 30, final_size: 95 }, counterfactual: { peak_infected: 14, peak_day: 36, final_size: 80 } };
   expect((await post(`/api/challenges/${made.id}/verdict`, { baseline: {}, counterfactual: {} })).status).toBe(400);
@@ -85,7 +94,7 @@ test('challenge clamps values, drops unknown keys, and gives one verdict', async
 });
 
 test('no change gives no_effect without asking Gemini', async () => {
-  const made = await (await post('/api/challenges', { slug: 'sir-1927', prompt: 'Nothing happens' })).json() as any;
+  const made = await (await post('/api/challenges', { ...sirRun, prompt: 'Nothing happens' })).json() as any;
   const same = { peak_infected: 32, peak_day: 30, final_size: 95 };
   const reply = await (await post(`/api/challenges/${made.id}/verdict`, { baseline: same, counterfactual: same })).json() as any;
   expect(reply.verdict.status).toBe('no_effect');

@@ -26,7 +26,7 @@ export type Env = {
 
 const MAX_PDF = 8 * 1024 * 1024;
 const MAX_HEALS = 2;
-const PIPELINE = 'v1'; // Bump when prompts or the runtime contract change, to retire cached results.
+const PIPELINE = 'v2'; // Bump when prompts or the runtime contract change, to retire cached results.
 
 class UserError extends Error {
   constructor(public code: string, message: string, public status: 400 | 403 | 404 | 409 | 413 | 422 | 429 | 502 = 400) { super(message); }
@@ -45,6 +45,10 @@ function toPublic(error: unknown) {
   if (error instanceof GeminiError) return { code: `gemini_${error.code}`, message: MESSAGES[error.code], status: error.code === 'quota' ? 429 as const : 502 as const };
   return { code: 'internal', message: 'Something went wrong on our side.', status: 502 as const };
 }
+
+// Each variable lists models in order of preference, separated by commas.
+const deep = (env: Env) => ({ apiKey: env.GEMINI_API_KEY, models: env.MODEL_DEEP.split(','), timeoutMs: 90_000 });
+const fast = (env: Env) => ({ apiKey: env.GEMINI_API_KEY, models: env.MODEL_FAST.split(','), timeoutMs: 20_000 });
 
 const app = new Hono<{ Bindings: Env }>();
 app.onError((error, c) => {
@@ -111,7 +115,7 @@ const findPassed = (db: D1Database, slug: string) =>
 
 app.get('/api/health', async (c) => {
   await c.env.DB.prepare('SELECT 1').first();
-  return c.json({ ok: true, gemini: Boolean(c.env.GEMINI_API_KEY), models: [c.env.MODEL_DEEP, c.env.MODEL_FAST] });
+  return c.json({ ok: true, gemini: Boolean(c.env.GEMINI_API_KEY), models: { deep: deep(c.env).models, fast: fast(c.env).models } });
 });
 
 app.get('/api/sims', async (c) => {
@@ -149,9 +153,8 @@ app.post('/api/compile', async (c) => {
     const beat = setInterval(() => void send('beat', {}), 10_000);
     try {
       await send('stage', { stage: 'extract' });
-      const base = { apiKey: c.env.GEMINI_API_KEY, model: c.env.MODEL_DEEP };
       const extract = (pdf: { uri: string } | { data: string }) => askGemini({
-        ...base, stage: 'extract', thinking: 'medium', schema: specSchema,
+        ...deep(c.env), stage: 'extract', thinking: 'medium', schema: specSchema, check: specProblems,
         system: prompts.EXTRACT_SYSTEM, prompt: prompts.EXTRACT_PROMPT, pdf,
       });
       const inline = (bytes: Uint8Array) => extract({ data: Buffer.from(bytes).toString('base64') });
@@ -163,12 +166,10 @@ app.post('/api/compile', async (c) => {
       });
       const spec = extracted.data;
       if (!spec.simulatable) throw new UserError('not_simulatable', spec.rejection_reason || 'This paper has no model we can simulate.', 422);
-      const problems = specProblems(spec);
-      if (problems.length) throw new GeminiError('bad_output', problems.join('; '));
       await send('extracted', { title: spec.title, equations: spec.equations, trace: extracted.trace });
 
       await send('stage', { stage: 'synthesize' });
-      const made = await askGemini({ ...base, stage: 'synthesize', thinking: 'medium', schema: codeSchema, system: prompts.SYNTH_SYSTEM, prompt: prompts.synthPrompt(spec) });
+      const made = await askGemini({ ...deep(c.env), stage: 'synthesize', thinking: 'medium', schema: codeSchema, system: prompts.SYNTH_SYSTEM, prompt: prompts.synthPrompt(spec) });
 
       const token = crypto.randomUUID();
       const row: Row = {
@@ -222,7 +223,7 @@ app.post('/api/sims/:slug/report', async (c) => {
   const problems = [...checks.filter((k) => !k.pass).map((k) => `${k.label}: ${k.detail}`), String(body.error ?? '').slice(0, 2000)].filter(Boolean).join('\n');
   const spec = JSON.parse(row.spec_json) as ScientificModelSpec;
   const healed = await askGemini({
-    apiKey: c.env.GEMINI_API_KEY, model: c.env.MODEL_DEEP, stage: 'heal', thinking: 'medium', schema: codeSchema,
+    ...deep(c.env), stage: 'heal', thinking: 'medium', schema: codeSchema,
     system: prompts.HEAL_SYSTEM, prompt: prompts.healPrompt(spec, row.code, problems),
   });
   const traces = JSON.stringify([...JSON.parse(row.trace_json), healed.trace]);
@@ -238,9 +239,12 @@ async function loadSpec(db: D1Database, slug: string): Promise<ScientificModelSp
 }
 
 app.post('/api/challenges', async (c) => {
-  const body = await c.req.json<{ slug?: string; prompt?: string; params?: Record<string, number> }>();
+  const body = await c.req.json<{ slug?: string; prompt?: string; params?: Record<string, number>; duration?: number; timeUnit?: string }>();
   const text = String(body.prompt ?? '').trim();
   if (text.length < 3 || text.length > 300) throw new UserError('bad_prompt', 'Write a hypothesis of 3 to 300 characters.');
+  const duration = body.duration;
+  if (typeof duration !== 'number' || !Number.isFinite(duration) || duration <= 0) throw new UserError('bad_duration', 'The simulation has no valid run length.');
+  const run = `${duration} ${String(body.timeUnit ?? '').slice(0, 20)}`.trim();
   const spec = await loadSpec(c.env.DB, String(body.slug));
   const params = Object.fromEntries(spec.parameters.map((p) => {
     const value = body.params?.[p.key];
@@ -249,10 +253,10 @@ app.post('/api/challenges', async (c) => {
   await spend(c, 'challenge');
 
   const { data, trace } = await askGemini({
-    apiKey: c.env.GEMINI_API_KEY, model: c.env.MODEL_FAST, stage: 'perturb', thinking: 'low', schema: perturbationSchema,
-    system: prompts.PERTURB_SYSTEM, prompt: prompts.perturbPrompt(spec, params, text),
+    ...fast(c.env), stage: 'perturb', thinking: 'low', schema: perturbationSchema,
+    system: prompts.PERTURB_SYSTEM, prompt: prompts.perturbPrompt(spec, params, text, run),
   });
-  const perturbation = toPerturbation(data, spec);
+  const perturbation = toPerturbation(data, spec, duration);
   if (!perturbation) throw new UserError('unsupported', data.reason || 'This model cannot test that hypothesis.', 422);
   const id = crypto.randomUUID();
   await c.env.DB.prepare(`INSERT INTO challenges (id, slug, prompt, perturbation_json, created_at) VALUES (?,?,?,?,?)`)
@@ -284,7 +288,7 @@ app.post('/api/challenges/:id/verdict', async (c) => {
   } else {
     const metrics = spec.metrics.map((m) => ({ label: m.label, unit: m.unit, baseline: baseline[m.key], counterfactual: counterfactual[m.key], delta: counterfactual[m.key] - baseline[m.key] }));
     const reply = await askGemini({
-      apiKey: c.env.GEMINI_API_KEY, model: c.env.MODEL_FAST, stage: 'verdict', thinking: 'low', schema: verdictSchema, system: prompts.VERDICT_SYSTEM,
+      ...fast(c.env), stage: 'verdict', thinking: 'low', schema: verdictSchema, system: prompts.VERDICT_SYSTEM,
       prompt: JSON.stringify({ claim: claim.statement, quote: claim.quote, hypothesis: row.prompt, change: perturbation, metrics }),
     });
     verdict = reply.data;

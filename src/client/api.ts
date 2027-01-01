@@ -28,7 +28,7 @@ const post = <T,>(path: string, body: unknown): Promise<T> =>
 export const getFeatured = (): Promise<{ simulations: { slug: string; title: string; sourceUrl: string | null }[]; uploads: boolean }> => request('/api/sims').then((r) => r.json());
 export const getSimulation = (slug: string): Promise<{ simulation: Simulation }> => request(`/api/sims/${encodeURIComponent(slug)}`).then((r) => r.json());
 export const sendReport = (slug: string, body: { token: string; ok: boolean; checks: Check[]; error?: string }): Promise<{ simulation: Simulation }> => post(`/api/sims/${slug}/report`, body);
-export const createChallenge = (body: { slug: string; prompt: string; params: Record<string, number> }): Promise<{ id: string; perturbation: Perturbation; trace: Trace }> => post('/api/challenges', body);
+export const createChallenge = (body: { slug: string; prompt: string; params: Record<string, number>; duration: number; timeUnit: string }): Promise<{ id: string; perturbation: Perturbation; trace: Trace }> => post('/api/challenges', body);
 export const getVerdict = (id: string, body: { baseline: Metrics; counterfactual: Metrics }): Promise<{ verdict: Verdict; claim: ScientificModelSpec['claims'][number]; trace: Trace | null }> => post(`/api/challenges/${id}/verdict`, body);
 
 /** Yields server-sent events from a POST, which EventSource cannot do. */

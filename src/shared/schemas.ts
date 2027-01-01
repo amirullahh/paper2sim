@@ -49,6 +49,7 @@ export type ScientificModelSpec = z.infer<typeof specSchema>;
 
 /** Rules the model output must meet beyond its shape. Returns problems, empty when usable. */
 export function specProblems(spec: ScientificModelSpec): string[] {
+  if (!spec.simulatable) return [];
   const problems: string[] = [];
   if (spec.parameters.length < 1 || spec.parameters.length > 6) problems.push('needs 1 to 6 parameters');
   if (spec.metrics.length !== 3) problems.push('needs exactly 3 metrics');
@@ -70,13 +71,13 @@ export const perturbationSchema = z.object({
   reason: z.string(),
   label: z.string(),
   overrides: z.array(z.object({ key, value: finite })),
-  time_fraction: finite,
+  start_time: finite,
   claim_id: z.string(),
 });
-export type Perturbation = { label: string; reason: string; overrides: Record<string, number>; timeFraction: number; claimId: string };
+export type Perturbation = { label: string; reason: string; overrides: Record<string, number>; /** In the model's own time unit. */ startTime: number; claimId: string };
 
 /** Drops unknown parameters and clamps values. Returns null when nothing usable is left. */
-export function toPerturbation(raw: z.infer<typeof perturbationSchema>, spec: ScientificModelSpec): Perturbation | null {
+export function toPerturbation(raw: z.infer<typeof perturbationSchema>, spec: ScientificModelSpec, duration: number): Perturbation | null {
   if (!raw.supported) return null;
   const overrides: Record<string, number> = {};
   for (const { key: name, value } of raw.overrides) {
@@ -85,7 +86,7 @@ export function toPerturbation(raw: z.infer<typeof perturbationSchema>, spec: Sc
   }
   if (!Object.keys(overrides).length) return null;
   const claimId = spec.claims.find((c) => c.id === raw.claim_id)?.id ?? spec.claims[0].id;
-  return { label: raw.label, reason: raw.reason, overrides, timeFraction: Math.min(0.9, Math.max(0, raw.time_fraction)), claimId };
+  return { label: raw.label, reason: raw.reason, overrides, startTime: Math.min(0.9 * duration, Math.max(0, raw.start_time)), claimId };
 }
 
 export const verdictSchema = z.object({

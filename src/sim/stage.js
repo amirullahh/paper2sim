@@ -4,7 +4,7 @@
   const engine = P2SEngine;
   const rt = globalThis.Paper2SimRuntime;
   let canvas, ctx, size, theme, spec, params, change = null;
-  let base, alt, frame = 0, playing = true, speed = 1, last = 0;
+  let base, alt, rows, frame = 0, playing = true, speed = 1, last = 0;
 
   const send = (type, data) => postMessage({ type, ...data });
   const fail = (error) => send('error', { message: String((error && error.message) || error), stack: String((error && error.stack) || '').slice(0, 2000) });
@@ -12,6 +12,7 @@
   function run() {
     base = engine.simulate(rt, params, null);
     alt = change ? engine.simulate(rt, params, change) : null;
+    rows = lanes();
     send('result', { baseline: base.metrics, counterfactual: alt ? alt.metrics : null, change });
   }
 
@@ -20,49 +21,65 @@
     canvas.height = Math.round(size.h * size.dpr);
   }
 
-  function plot(x, y, w, h) {
+  const axisLabel = (v) => (Math.abs(v) >= 1e5 || (v !== 0 && Math.abs(v) < 0.01) ? v.toExponential(1) : String(Number(v.toPrecision(3))));
+
+  function rangeOf(list) {
     let lo = Infinity, hi = -Infinity;
-    for (const r of [base, alt]) if (r) for (const f of r.frames) for (const s of rt.series) {
+    for (const r of [base, alt]) if (r) for (const f of r.frames) for (const s of list) {
       lo = Math.min(lo, f.values[s.key]);
       hi = Math.max(hi, f.values[s.key]);
     }
-    const span = hi - lo || 1;
-    // Axes: the value range on the left and the run length below.
-    const label = (v) => (Math.abs(v) >= 1e5 || (v !== 0 && Math.abs(v) < 0.01) ? v.toExponential(1) : String(Number(v.toPrecision(3))));
-    ctx.font = FONT;
-    ctx.fillStyle = theme.muted;
-    ctx.textAlign = 'left';
-    ctx.fillText(label(hi), 8, y + 4);
-    ctx.fillText(label(lo), 8, y + h);
-    ctx.fillText('0', x, y + h + 16);
-    ctx.textAlign = 'right';
-    ctx.fillText(label(rt.duration) + ' ' + (rt.timeUnit || ''), x + w, y + h + 16);
-    ctx.textAlign = 'left';
+    return { list, lo, hi };
+  }
+
+  /** One shared axis, or one lane per series when a shared axis would flatten the small ones. */
+  function lanes() {
+    const sizes = rt.series.map((s) => rangeOf([s])).map(({ lo, hi }) => Math.max(Math.abs(lo), Math.abs(hi))).filter((v) => v > 0);
+    return Math.max(...sizes) > 20 * Math.min(...sizes) ? rt.series.map((s) => rangeOf([s])) : [rangeOf(rt.series)];
+  }
+
+  function plot(x, top, w, height) {
     const px = (t) => x + (t / rt.duration) * w;
-    const py = (v) => y + h - ((v - lo) / span) * h;
-    const line = (r, dashed) => rt.series.forEach((s) => {
-      ctx.beginPath();
-      ctx.setLineDash(dashed ? [5, 4] : []);
-      ctx.globalAlpha = dashed ? 0.55 : 1;
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = theme.chart[s.color % theme.chart.length];
-      r.frames.forEach((f, i) => (i ? ctx.lineTo : ctx.moveTo).call(ctx, px(f.t), py(f.values[s.key])));
-      ctx.stroke();
-    });
-    line(base, Boolean(alt));
-    if (alt) line(alt, false);
-    ctx.setLineDash([]);
-    ctx.globalAlpha = 1;
-    ctx.lineWidth = 1;
-    ctx.strokeStyle = theme.fg;
-    const now = px(base.frames[Math.floor(frame)].t);
-    ctx.beginPath(); ctx.moveTo(now, y); ctx.lineTo(now, y + h); ctx.stroke();
-    if (alt) {
-      ctx.setLineDash([2, 4]);
-      ctx.strokeStyle = theme.muted;
-      ctx.beginPath(); ctx.moveTo(px(change.time), y); ctx.lineTo(px(change.time), y + h); ctx.stroke();
+    const gap = 14;
+    const h = (height - gap * (rows.length - 1)) / rows.length;
+    ctx.font = FONT;
+    rows.forEach(({ list, lo, hi }, n) => {
+      const y = top + n * (h + gap);
+      const span = hi - lo || 1;
+      const py = (v) => y + h - ((v - lo) / span) * h;
+      ctx.fillStyle = theme.muted;
+      ctx.textAlign = 'left';
+      ctx.fillText(axisLabel(hi), 8, y + 4);
+      if (h > 24) ctx.fillText(axisLabel(lo), 8, y + h);
+      const line = (r, dashed) => list.forEach((s) => {
+        ctx.beginPath();
+        ctx.setLineDash(dashed ? [5, 4] : []);
+        ctx.globalAlpha = dashed ? 0.55 : 1;
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = theme.chart[s.color % theme.chart.length];
+        r.frames.forEach((f, i) => (i ? ctx.lineTo : ctx.moveTo).call(ctx, px(f.t), py(f.values[s.key])));
+        ctx.stroke();
+      });
+      line(base, Boolean(alt));
+      if (alt) line(alt, false);
       ctx.setLineDash([]);
-    }
+      ctx.globalAlpha = 1;
+    });
+    const bottom = top + height;
+    ctx.fillStyle = theme.muted;
+    ctx.fillText('0', x, bottom + 16);
+    ctx.textAlign = 'right';
+    ctx.fillText(axisLabel(rt.duration) + ' ' + (rt.timeUnit || ''), x + w, bottom + 16);
+    ctx.textAlign = 'left';
+    ctx.lineWidth = 1;
+    const mark = (at, color, dash) => {
+      ctx.setLineDash(dash);
+      ctx.strokeStyle = color;
+      ctx.beginPath(); ctx.moveTo(at, top); ctx.lineTo(at, bottom); ctx.stroke();
+      ctx.setLineDash([]);
+    };
+    mark(px(base.frames[Math.floor(frame)].t), theme.fg, []);
+    if (alt) mark(px(change.time), theme.muted, [2, 4]);
   }
 
   function draw() {

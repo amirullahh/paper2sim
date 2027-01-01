@@ -14,6 +14,8 @@ type Options<T extends z.ZodType> = {
   timeoutMs: number;
   stage: string;
   thinking: 'minimal' | 'low' | 'medium' | 'high';
+  /** Used after the first try, when a smaller model takes over. */
+  backupThinking?: 'high';
   system: string;
   prompt: string;
   /** A public HTTPS link that Gemini opens itself, or base64 data. */
@@ -47,7 +49,7 @@ export async function askGemini<T extends z.ZodType>(o: Options<T>): Promise<{ d
         store: false,
         system_instruction: o.system,
         input: [...document, { type: 'text', text: o.prompt + feedback }],
-        generation_config: { thinking_level: o.thinking },
+        generation_config: { thinking_level: attempt ? o.backupThinking ?? o.thinking : o.thinking },
         response_format: { type: 'text', mime_type: 'application/json', schema: toGeminiSchema(o.schema) },
       }, { maxRetries: 0, timeout: o.timeoutMs }); // Failed calls still count against quota, so this loop is the only retry.
       const result = read(reply.output_text, o);

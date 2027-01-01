@@ -33,6 +33,11 @@ test.each([[503, 'service_unavailable'], [429, 'quota_exceeded'], [undefined, 't
   expect((await call(['deep', 'backup'])).trace.model).toBe('backup');
   expect(create.mock.calls.map(([request]) => request.model)).toEqual(['deep', 'backup']);
 });
+test('a backup model can think harder than the first choice', async () => {
+  create.mockRejectedValueOnce(apiError(503, 'x')).mockResolvedValue({ output_text: '{"a":1}' });
+  await askGemini({ apiKey: 'k', models: ['deep', 'backup'], timeoutMs: 9, stage: 's', thinking: 'medium', backupThinking: 'high', system: '', prompt: 'p', schema: z.object({ a: z.number() }) });
+  expect(create.mock.calls.map(([request]) => request.generation_config.thinking_level)).toEqual(['medium', 'high']);
+});
 test('tells Gemini what was wrong before asking again', async () => {
   create.mockResolvedValueOnce({ output_text: '{"a":1}' }).mockResolvedValue({ output_text: '{"a":2}' });
   expect((await call(['m'], ({ a }) => (a === 1 ? ['a must not be 1'] : []))).data).toEqual({ a: 2 });

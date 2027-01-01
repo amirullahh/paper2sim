@@ -25,7 +25,7 @@ export type Env = {
 
 const MAX_PDF = 8 * 1024 * 1024;
 const MAX_HEALS = 2;
-const PIPELINE = 'v4'; // Bump when prompts or the runtime contract change, to retire cached results.
+const PIPELINE = 'v5'; // Bump when prompts or the runtime contract change, to retire cached results.
 
 class UserError extends Error {
   constructor(public code: string, message: string, public status: 400 | 403 | 404 | 409 | 413 | 422 | 429 | 502 = 400) { super(message); }
@@ -46,7 +46,7 @@ function toPublic(error: unknown) {
 }
 
 // Each variable lists models in order of preference, separated by commas.
-const deep = (env: Env) => ({ apiKey: env.GEMINI_API_KEY, models: env.MODEL_DEEP.split(','), timeoutMs: 90_000 });
+const deep = (env: Env) => ({ apiKey: env.GEMINI_API_KEY, models: env.MODEL_DEEP.split(','), timeoutMs: 100_000, backupThinking: 'high' as const });
 const fast = (env: Env) => ({ apiKey: env.GEMINI_API_KEY, models: env.MODEL_FAST.split(','), timeoutMs: 20_000 });
 
 const app = new Hono<{ Bindings: Env }>();

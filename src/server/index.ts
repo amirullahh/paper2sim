@@ -14,7 +14,6 @@ export type Env = {
   DB: D1Database;
   GEMINI_API_KEY: string;
   IP_SALT: string;
-  TURNSTILE_SECRET?: string;
   UPLOADS: string;
   MODEL_DEEP: string;
   MODEL_FAST: string;
@@ -26,7 +25,7 @@ export type Env = {
 
 const MAX_PDF = 8 * 1024 * 1024;
 const MAX_HEALS = 2;
-const PIPELINE = 'v3'; // Bump when prompts or the runtime contract change, to retire cached results.
+const PIPELINE = 'v4'; // Bump when prompts or the runtime contract change, to retire cached results.
 
 class UserError extends Error {
   constructor(public code: string, message: string, public status: 400 | 403 | 404 | 409 | 413 | 422 | 429 | 502 = 400) { super(message); }
@@ -66,14 +65,10 @@ async function spend(c: Context<{ Bindings: Env }>, kind: 'compile' | 'challenge
   if (!(await take(c.env.DB, `${kind}:all`, Number(total)))) throw new UserError('daily_limit', 'The demo reached its limit for today. Curated specimens and saved simulations still work.', 429);
 }
 
-async function checkHuman(c: Context<{ Bindings: Env }>, token: unknown) {
-  if (!c.env.TURNSTILE_SECRET) return;
-  const reply = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ secret: c.env.TURNSTILE_SECRET, response: typeof token === 'string' ? token : '' }),
-  });
-  if (!((await reply.json()) as { success: boolean }).success) throw new UserError('not_human', 'Please complete the human check and try again.', 403);
+async function readJson<T>(c: Context): Promise<T> {
+  const body: unknown = await c.req.json().catch(() => null);
+  if (!body || typeof body !== 'object') throw new UserError('bad_request', 'The request body must be a JSON object.');
+  return body as T;
 }
 
 async function readPdf(body: ReadableStream<Uint8Array> | null): Promise<Uint8Array> {
@@ -143,7 +138,6 @@ app.post('/api/compile', async (c) => {
   const cached = await c.env.DB
     .prepare(`SELECT * FROM simulations WHERE source_key = ? AND status = 'passed' ORDER BY created_at DESC LIMIT 1`).bind(sourceKey).first<Row>();
   if (!cached) {
-    await checkHuman(c, form.get('turnstile'));
     await spend(c, 'compile');
   }
 
@@ -194,7 +188,7 @@ app.post('/api/compile', async (c) => {
 
 // Only the visitor who compiled a simulation holds its token, and only while it is pending.
 app.post('/api/sims/:slug/report', async (c) => {
-  const body = await c.req.json<{ token?: string; ok?: boolean; checks?: Check[]; error?: string }>();
+  const body = await readJson<{ token?: string; ok?: boolean; checks?: Check[]; error?: string }>(c);
   const row = await c.env.DB.prepare(`SELECT * FROM simulations WHERE slug = ?`).bind(c.req.param('slug')).first<Row>();
   if (!row || typeof body.token !== 'string' || (await sha256(body.token)) !== row.token_hash) throw new UserError('forbidden', 'This report is not allowed.', 403);
   if (row.status !== 'pending') throw new UserError('closed', 'This simulation is already final.', 409);
@@ -239,7 +233,7 @@ async function loadSpec(db: D1Database, slug: string): Promise<ScientificModelSp
 }
 
 app.post('/api/challenges', async (c) => {
-  const body = await c.req.json<{ slug?: string; prompt?: string; params?: Record<string, number>; duration?: number; timeUnit?: string }>();
+  const body = await readJson<{ slug?: string; prompt?: string; params?: Record<string, number>; duration?: number; timeUnit?: string }>(c);
   const text = String(body.prompt ?? '').trim();
   if (text.length < 3 || text.length > 300) throw new UserError('bad_prompt', 'Write a hypothesis of 3 to 300 characters.');
   const duration = body.duration;
@@ -266,7 +260,7 @@ app.post('/api/challenges', async (c) => {
 
 // One verdict per challenge: the quota was paid when the challenge was created.
 app.post('/api/challenges/:id/verdict', async (c) => {
-  const body = await c.req.json<{ baseline?: unknown; counterfactual?: unknown }>();
+  const body = await readJson<{ baseline?: unknown; counterfactual?: unknown }>(c);
   const row = await c.env.DB.prepare(`SELECT slug, prompt, perturbation_json FROM challenges WHERE id = ?`).bind(c.req.param('id'))
     .first<{ slug: string; prompt: string; perturbation_json: string }>();
   if (!row) throw new UserError('not_found', 'This challenge does not exist.', 404);

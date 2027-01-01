@@ -122,6 +122,13 @@ test('a used-up quota is reported without a second attempt', async () => {
   expect(await compileArxiv()).toContain('gemini_quota');
   expect(ask).toHaveBeenCalledTimes(1);
 });
+test.each(['{broken', 'null', '[]', '"text"', ''])('a malformed body %s is a client error', async (body) => {
+  for (const path of ['/api/challenges', '/api/challenges/x/verdict', '/api/sims/x/report']) {
+    const reply = await app.request(path, { method: 'POST', body }, env);
+    expect(reply.status).toBeGreaterThanOrEqual(400);
+    expect(reply.status).toBeLessThan(500);
+  }
+});
 test('uploads can be turned off', async () => {
   env.UPLOADS = 'off';
   expect((await compile()).status).toBe(403);

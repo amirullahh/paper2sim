@@ -6,9 +6,9 @@ export function formatNumber(value: number): string {
   return value.toLocaleString('en-US', { maximumFractionDigits: digits });
 }
 
-const NO_UNIT = /^(dimensionless|unitless|none|n\/a|-|1)$/i;
+const NO_UNIT = /^(dimensionless|unitless|none|count|n\/a|-|1)$/i;
 export function formatValue(value: number, unit: string): string {
-  const clean = NO_UNIT.test(unit.trim()) ? '' : unit.trim();
+  const clean = NO_UNIT.test(unit.trim()) ? '' : unit.trim().replace(/\^2\b/g, '²').replace(/\^3\b/g, '³');
   return formatNumber(value) + (!clean || /^[%°/]/.test(clean) ? clean : ` ${clean}`);
 }
 

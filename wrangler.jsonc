@@ -16,7 +16,7 @@
     "UPLOADS": "off",
     "MODEL_DEEP": "gemini-helium,gemini-3.5-flash,gemini-3.5-flash-lite",
     "MODEL_FAST": "gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-3.5-flash",
-    "COMPILES_PER_DAY": "15",
+    "COMPILES_PER_DAY": "40",
     "COMPILES_PER_VISITOR": "3",
     "CHALLENGES_PER_DAY": "300",
     "CHALLENGES_PER_VISITOR": "30"

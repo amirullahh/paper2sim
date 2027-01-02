@@ -18,7 +18,7 @@ function Elapsed() {
     const timer = setInterval(() => setSeconds(Math.round((Date.now() - startedAt) / 1000)), 1000);
     return () => clearInterval(timer);
   }, []);
-  return <span className="font-mono tabular-nums">{seconds} s</span>;
+  return <span className="font-mono tabular-nums">{seconds}s</span>;
 }
 
 function Progress({ state }: { state: CompileState }) {
@@ -136,7 +136,6 @@ export function CompilerPage({ theme }: { theme: Theme }) {
           </ul>
         </>
       )}
-      <footer className="mt-16 border-t border-line pt-4 text-xs text-muted">Thank you to arXiv for use of its open access interoperability.</footer>
     </div>
   );
 }

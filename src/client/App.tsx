@@ -44,6 +44,12 @@ export function App() {
           </div>
         )}
       </main>
+      <footer className="mx-auto max-w-[1500px] px-4 pb-8 sm:px-6">
+        <div className="border-t border-line pt-4 text-xs text-muted">
+          <p>Educational mathematical models only. Not medical or public-health advice.</p>
+          <p className="mt-1">Thank you to arXiv for use of its open access interoperability.</p>
+        </div>
+      </footer>
     </>
   );
 }

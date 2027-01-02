@@ -2,7 +2,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { compilePaper } from '../src/client/api';
 import { renderEquation } from '../src/client/Equation';
 import { defaultPresets } from '../src/client/specimens';
-import { formatNumber, plainQuote } from '../src/client/format';
+import { formatNumber, formatValue, plainQuote } from '../src/client/format';
 import { paramsFromSearch, toShareUrl } from '../src/client/shareLink';
 import { curatedSpecs } from '../src/shared/curated';
 
@@ -30,6 +30,10 @@ test('presets offer both directions of the first parameter and never the current
 test('numbers and quotes read as plain text', () => {
   expect([6.7e-16, -1e-17, 2e-5, 0.25].map(formatNumber)).toEqual(['0', '0', '2.0e-5', '0.25']);
   expect(plainQuote('For about $\\varepsilon \\ge 0.19$ consensus is \\emph{reached} at R_0')).toBe('For about ε ≥ 0.19 consensus is reached at R_0');
+});
+
+test('units read naturally', () => {
+  expect([formatValue(1, 'count'), formatValue(0.5, 'rad^2'), formatValue(12, 'days')]).toEqual(['1', '0.5 rad²', '12 days']);
 });
 
 test('equations expose parameters for highlighting and block links', () => {
